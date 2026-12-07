@@ -424,7 +424,7 @@ header{background:rgba(12,14,19,.28) !important;border-bottom:1px solid rgba(255
       <div id="sy_off">
         <p class="note">最初に1回だけ設定します。あとは開いたとき・保存したときに自動で2人の記録がそろい、「↻ 更新」でいつでも最新にできます。</p>
         <label>共有あいことば（2人で同じもの・4文字以上）</label>
-        <input type="password" id="sy_word" autocomplete="off">
+        <input type="text" id="sy_word" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
         <h3>相手から「設定」が届いている場合</h3>
         <div class="sh-btns"><button class="pri big" onclick="takeSetup()">📥 届いた設定を取り込む</button></div>
         <p class="note">LINEで届いた「YADOSET:」で始まる文字を長押し→コピーしてから押してください（「ペースト」と出たら押す）。</p>
@@ -439,6 +439,11 @@ header{background:rgba(12,14,19,.28) !important;border-bottom:1px solid rgba(255
       <div id="sy_on">
         <p class="note" id="sy_info"></p>
         <div class="sh-btns"><button class="pri big" onclick="closeOv('ovShare');doSync(true)">↻ 今すぐ更新</button></div>
+        <h3>あいことばを決め直す</h3>
+        <label>新しい共有あいことば（4文字以上・入力した文字がそのまま見えます）</label>
+        <input type="text" id="sy_newword" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <div class="sh-btns"><button onclick="changeSyncWord()">このあいことばに変更する</button></div>
+        <p class="note">変更したら、下の「相手に設定を送る」で、相手にもう一度送ってください。相手は新しいあいことばで取り込みます。</p>
         <h3>相手のiPhoneを設定する</h3>
         <div class="sh-btns"><button class="pri" onclick="sendSetup()">📤 相手に設定を送る</button></div>
         <p class="note">LINEで相手を選んで送ってください。中身はあいことばで鍵がかかっています。相手は「共有」画面であいことばを入れ、「届いた設定を取り込む」を押すだけです。</p>
@@ -588,7 +593,7 @@ $("lkReset").onclick = () => {
 function lockNow(){
   KEY = null; PASS = null; db = freshDB();
   ["ovDt","ovEdit","ovShare","ovSet","ovBak"].forEach(closeOv);
-  $("list").innerHTML = ""; $("q").value = ""; $("sy_word").value = ""; $("sy_token").value = ""; $("sy_in").value = ""; setSt("");
+  $("list").innerHTML = ""; $("q").value = ""; $("sy_word").value = ""; $("sy_token").value = ""; if($("sy_newword")) $("sy_newword").value = ""; $("sy_in").value = ""; setSt("");
   showLock("open");
 }
 async function unlockWith(p){
@@ -1001,6 +1006,24 @@ async function takeSetup(){
   }
   setSt("");
   alert("あいことばが相手と一致しませんでした。\n大文字／小文字、ひらがな／カタカナ、数字の打ち間違いがないか、相手に確認してください。");
+}
+async function changeSyncWord(){
+  const nw = $("sy_newword").value.trim();
+  if(nw.length < 4){ alert("新しいあいことばを4文字以上で入れてください"); return; }
+  if(!confirm("あいことばを「" + nw + "」に変更します。よろしいですか？\n変更後は、相手にも設定を送り直す必要があります。")) return;
+  await doSync(false);                                   // 今のあいことばで最新をそろえてから
+  if($("syncSt").classList.contains("err")){ alert("今の状態を確認できませんでした。電波を確認してもう一度お試しください。"); return; }
+  const oldWord = db.cfg.word;
+  try{
+    for(let n = 0; n < 3; n++){
+      const r = await gh("GET"); let sha = null;
+      if(r.ok){ sha = (await r.json()).sha; } else if(r.status !== 404){ throw new Error("net"); }
+      db.cfg.word = nw; wordKey = null;
+      if(await pushOnce(sha, b64(rnd(16)))) { persist(); $("sy_newword").value = ""; setSt("最新です（あいことば変更済み）"); alert("あいことばを変更しました。\n続けて「相手に設定を送る」で相手に送り直してください。"); return; }
+      db.cfg.word = oldWord; wordKey = null; await doSync(false);
+    }
+    throw new Error("conflict");
+  }catch(e){ db.cfg.word = oldWord; wordKey = null; alert("変更できませんでした。もう一度お試しください。"); }
 }
 function stopSync(){
   if(!confirm("このiPhoneの自動同期をやめますか？（記録はこのiPhoneに残ります）")) return;
