@@ -973,17 +973,34 @@ async function sendSetup(){
   try{ if(navigator.share){ await navigator.share({text}); return; } }catch(e){ if(e && e.name === "AbortError") return; }
   if(navigator.clipboard) navigator.clipboard.writeText(text).then(() => alert("コピーしました。LINEのトークに貼り付けて送ってください。"));
 }
+/* あいことばの入力ゆれ（全角／半角・前後の空白）を吸収して試す */
+function wordVariants(w){
+  const half = x => x.normalize("NFKC");
+  const full = x => x.replace(/[!-~]/g, c => String.fromCharCode(c.charCodeAt(0) + 0xFEE0)).replace(/ /g, "\u3000");
+  return [...new Set([w, w.trim(), half(w), half(w).trim(), full(w.trim()), full(half(w).trim())])].filter(v => v.length >= 1);
+}
 async function takeSetup(){
   const w = needWord(); if(!w) return;
   let t = $("sy_in").value.trim();
   if(!t){ try{ t = (await navigator.clipboard.readText()).trim(); }catch(e){ t = ""; } }
-  t = t.replace(/\s+/g, ""); const i = t.indexOf("YADOSET:");
-  if(i < 0){ $("sy_in").classList.remove("hidden"); alert("コピーされた設定が見つかりません。LINEで「YADOSET:」で始まる文字を長押し→コピーしてから、もう一度押してください。"); return; }
-  try{
-    const r = await openSealed(atob(t.slice(i + 8)), w);
-    if(r.tag !== "setup") throw 0;
-    await applySync(w, r.data.repo, r.data.token);
-  }catch(e){ alert("取り込めませんでした（あいことばが相手と違う可能性があります）"); }
+  t = t.replace(/\s+/g, "");
+  const m = t.match(/YADOSET:([A-Za-z0-9+/=]+)/);
+  if(!m){ $("sy_in").classList.remove("hidden"); alert("コピーされた設定が見つかりません。LINEで「YADOSET:」で始まるメッセージを長押し→「コピー」してから、もう一度押してください。\n（うまくいかないときは、下に出た欄に貼り付けてから押してください）"); return; }
+  let sealed;
+  try{ sealed = atob(m[1]); const o = JSON.parse(sealed); if(!o.salt || !o.iv || !o.ct) throw 0; }
+  catch(e){ $("sy_in").classList.remove("hidden"); alert("コピーした文字が途中で切れているようです。LINEのメッセージを長押し→「コピー」で、メッセージ全体をコピーし直してください。"); return; }
+  setSt("確認中…");
+  for(const v of wordVariants(w)){
+    try{
+      const r = await openSealed(sealed, v);
+      if(r.tag !== "setup") continue;
+      setSt("");
+      await applySync(v, r.data.repo, r.data.token);
+      return;
+    }catch(e){}
+  }
+  setSt("");
+  alert("あいことばが相手と一致しませんでした。\n大文字／小文字、ひらがな／カタカナ、数字の打ち間違いがないか、相手に確認してください。");
 }
 function stopSync(){
   if(!confirm("このiPhoneの自動同期をやめますか？（記録はこのiPhoneに残ります）")) return;
