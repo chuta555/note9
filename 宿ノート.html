@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="宿ノート">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="icon.png">
+<title>宿ノート</title>
+<style>
+  :root{
+    --ink:#1b2530; --soft:#5a6673; --paper:#f3f0eb; --card:#fff; --line:#ddd6cc;
+    --ok:#2e8b57; --bad:#d14343; --accent:#e07b2e; --accent-d:#c2611a; --b:#2b6cb0;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+    background:var(--paper);color:var(--ink);font-size:15px;line-height:1.55;padding-bottom:40px;}
+  .num{font-variant-numeric:tabular-nums;}
+  @media (min-width:600px){ body{max-width:560px;margin:0 auto;box-shadow:0 0 0 1px var(--line);min-height:100vh;} .sheet{max-width:560px;margin:0 auto;} .toast{max-width:536px;margin:0 auto;} }
+  button{font-family:inherit;}
+  .hidden{display:none !important;}
+  body.shield main, body.shield header, body.shield .overlay, body.shield .toast{visibility:hidden;}
+
+  /* ===== ロック画面 ===== */
+  #lock{position:fixed;inset:0;z-index:50;background:var(--ink);color:#fff;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
+  #lock h2{margin:0 0 6px;font-size:18px;letter-spacing:.08em;}
+  #lock p{margin:0 0 18px;font-size:12px;color:#aab7c4;text-align:center;}
+  #lock input{width:220px;font-size:24px;text-align:center;letter-spacing:.3em;padding:10px;
+    border-radius:10px;border:none;margin-bottom:10px;}
+  #lock input#lkName{font-size:18px;letter-spacing:0;}
+  #lock .lbtn{width:220px;padding:12px;border-radius:10px;border:none;background:var(--accent);
+    color:#fff;font-size:16px;font-weight:700;}
+  #lock .lerr{color:#ffb4b4;font-size:13px;min-height:20px;margin-top:8px;text-align:center;}
+  #lock .fid{background:#fff;color:var(--ink);margin-bottom:14px;}
+  #lock .lkor{font-size:12px;color:#aab7c4;margin-bottom:10px;}
+  #lock .reset{margin-top:36px;background:none;border:none;color:#7f8c99;font-size:11px;text-decoration:underline;}
+
+  /* ===== ヘッダ ===== */
+  header{background:var(--ink);color:#eef3f8;padding:calc(12px + env(safe-area-inset-top)) 14px 10px;
+    position:sticky;top:0;z-index:10;}
+  .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  header h1{font-size:17px;margin:0;letter-spacing:.06em;white-space:nowrap;}
+  .hd-btns{display:flex;gap:6px;}
+  .hd-btns button{background:#26313d;border:none;color:#cfdae4;font-size:12px;padding:6px 10px;border-radius:8px;}
+  .hd-btns .share{background:var(--accent);color:#fff;font-weight:700;}
+  .search{margin-top:9px;width:100%;font-size:16px;padding:7px 10px;border-radius:8px;border:none;background:#26313d;color:#fff;}
+  .search::placeholder{color:#8796a5;}
+
+  main{padding:12px 14px;}
+  h3{font-size:13px;color:var(--soft);margin:14px 2px 8px;font-weight:700;}
+
+  /* ===== 並び替え ===== */
+  .ctl{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;}
+  .ctl-lab{font-size:11px;color:var(--soft);margin:0 2px 5px;}
+  .pills{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;}
+  .pills::-webkit-scrollbar{display:none;}
+  .pill{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;color:var(--ink);white-space:nowrap;}
+  .pill.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700;}
+  .ctl-row{display:flex;gap:8px;margin-top:9px;}
+  .ctl-row select{flex:1;min-width:0;font-family:inherit;font-size:14px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);}
+  .dir{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;font-size:13px;}
+
+  /* ===== 宿カード ===== */
+  .hcard{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:10px 12px;margin-bottom:8px;width:100%;text-align:left;color:var(--ink);font-size:inherit;}
+  .rank{flex:0 0 26px;font-size:15px;font-weight:700;color:var(--soft);text-align:center;}
+  .rank.r1{color:#c99a06;} .rank.r2{color:#8a96a3;} .rank.r3{color:#b0703a;}
+  .hmain{flex:1;min-width:0;}
+  .hname{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .hsub{font-size:11px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .tag{display:inline-block;font-size:10px;font-weight:700;color:#fff;background:var(--b);border-radius:999px;padding:0 7px;margin-right:5px;vertical-align:1px;}
+  .tag.ryokan{background:#8a5a2b;} .tag.other{background:#6b7785;}
+  .bars{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-top:6px;}
+  .bar{height:5px;border-radius:3px;background:#eee7dd;overflow:hidden;}
+  .bar i{display:block;height:100%;background:var(--accent);}
+  .bar.hl i{background:var(--ink);}
+  .hscore{flex:0 0 auto;text-align:right;}
+  .hscore b{display:block;font-size:22px;line-height:1.1;color:var(--accent-d);}
+  .hscore small{font-size:10px;color:var(--soft);}
+  .empty{text-align:center;color:var(--soft);font-size:13px;padding:18px;background:var(--card);
+    border:1px dashed var(--line);border-radius:12px;}
+  .addbar{display:flex;gap:8px;margin-top:14px;}
+  .addbar button{flex:1;padding:12px;border-radius:12px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-size:15px;font-weight:700;}
+
+  /* ===== シート ===== */
+  .overlay{position:fixed;inset:0;z-index:30;display:none;background:rgba(20,28,36,.5);align-items:flex-end;}
+  .overlay.show{display:flex;}
+  .sheet{background:#fff;width:100%;border-radius:16px 16px 0 0;max-height:92vh;display:flex;flex-direction:column;}
+  .sh-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 16px;background:var(--ink);
+    color:#fff;border-radius:16px 16px 0 0;font-weight:700;}
+  .sh-head span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .sh-head button{flex:0 0 auto;border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:700;padding:7px 16px;border-radius:8px;}
+  .sh-body{padding:14px 16px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;}
+  .frm label{display:block;font-size:12px;color:var(--soft);margin:10px 0 3px;}
+  .frm input,.frm select,.frm textarea{width:100%;font-family:inherit;font-size:16px;padding:9px 10px;
+    border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);}
+  .frm textarea{min-height:80px;}
+  .frm .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .note{font-size:12px;color:var(--soft);margin:6px 0;}
+  .sh-btns{display:flex;gap:8px;margin-top:16px;}
+  .sh-btns button{flex:1;padding:12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:700;color:var(--ink);}
+  .sh-btns .pri{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .sh-btns .del{color:var(--bad);border-color:#e6c3c3;font-weight:400;}
+
+  /* 評価入力 */
+  .sc{border-top:1px solid var(--line);padding:9px 0 6px;}
+  .sc-top{display:flex;justify-content:space-between;align-items:center;}
+  .sc-top span{font-size:14px;font-weight:700;}
+  .sc-top b{font-size:20px;color:var(--accent-d);min-width:46px;text-align:right;}
+  .sc-row{display:flex;align-items:center;gap:8px;margin-top:4px;}
+  .sc-row button{flex:0 0 40px;height:36px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:18px;color:var(--ink);}
+  .sc-row input[type=range]{flex:1;padding:0;border:none;accent-color:var(--accent);height:30px;}
+  .sc-total{display:flex;justify-content:space-between;align-items:baseline;background:#fbf4ec;border-radius:10px;padding:8px 12px;margin-top:8px;}
+  .sc-total b{font-size:24px;color:var(--accent-d);}
+  .other{font-size:12px;color:var(--soft);background:#f3f6f9;border-radius:8px;padding:8px 10px;margin-top:10px;}
+
+  /* 詳細 */
+  .radar{display:block;margin:0 auto;max-width:390px;width:100%;}
+  .legend{display:flex;justify-content:center;gap:14px;font-size:12px;margin:4px 0 6px;}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px;}
+  .dt-total{text-align:center;margin:4px 0 8px;}
+  .dt-total b{font-size:34px;color:var(--accent-d);}
+  .dt-total small{display:block;font-size:12px;color:var(--soft);}
+  .dt-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;}
+  .dt-row .v{font-weight:700;white-space:nowrap;}
+  .dt-row .v small{font-weight:400;color:var(--soft);font-size:11px;margin-left:6px;}
+  .dt-info{font-size:13px;color:var(--soft);margin-top:12px;white-space:pre-wrap;}
+
+  /* ===== トースト ===== */
+  .toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:12px;right:12px;z-index:60;
+    background:var(--ink);color:#fff;padding:12px 14px;border-radius:12px;font-size:14px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    opacity:0;pointer-events:none;transition:opacity .2s;}
+  .toast.show{opacity:1;pointer-events:auto;}
+  .toast button{border:none;background:#fff;color:var(--ink);font-weight:700;font-size:14px;padding:7px 14px;border-radius:8px;white-space:nowrap;}
+</style>
+</head>
+<body>
+
+<!-- ロック画面（データはパスコードで暗号化して端末内のみに保存） -->
+<div id="lock">
+  <h2>宿ノート</h2>
+  <p id="lkMsg">パスコードを入力してください</p>
+  <button class="lbtn fid hidden" id="lkFid">Face IDで開く</button>
+  <div class="lkor hidden" id="lkOr">またはパスコード</div>
+  <input id="lkName" class="hidden" maxlength="10" placeholder="あなたの呼び名" autocomplete="off">
+  <input type="password" id="lkPass" inputmode="numeric" autocomplete="off" maxlength="12">
+  <input type="password" id="lkPass2" inputmode="numeric" autocomplete="off" maxlength="12" class="hidden" placeholder="もう一度">
+  <button class="lbtn" id="lkBtn">開く</button>
+  <div class="lerr" id="lkErr"></div>
+  <button class="reset" id="lkReset">パスコードを忘れた（全データを消して最初から）</button>
+</div>
+
+<header>
+  <div class="hd">
+    <h1>宿ノート</h1>
+    <div class="hd-btns">
+      <button class="share" onclick="openShare()">共有</button>
+      <button onclick="openSet()">設定</button>
+      <button onclick="lockNow()">ロック</button>
+    </div>
+  </div>
+  <input class="search" id="q" placeholder="宿名・場所で探す" oninput="render()">
+</header>
+
+<main>
+  <div class="ctl">
+    <div class="ctl-lab">並び替え</div>
+    <div class="pills" id="sortPills"></div>
+    <div class="ctl-row">
+      <select id="fType" onchange="render()"><option value="">すべての宿</option><option>ホテル</option><option>旅館</option><option>その他</option></select>
+      <select id="fWho" onchange="render()"></select>
+      <button class="dir" id="dirBtn" onclick="flipDir()">高い順 ↓</button>
+    </div>
+  </div>
+  <h3 id="hList"></h3>
+  <div id="list"></div>
+  <div class="addbar"><button onclick="openEdit()">＋ 宿を追加</button></div>
+</main>
+
+<!-- 詳細 -->
+<div class="overlay" id="ovDt">
+  <div class="sheet">
+    <div class="sh-head"><span id="dtTitle"></span><button onclick="closeOv('ovDt')">閉じる</button></div>
+    <div class="sh-body" id="dtBody"></div>
+  </div>
+</div>
+
+<!-- 追加・編集 -->
+<div class="overlay" id="ovEdit">
+  <div class="sheet">
+    <div class="sh-head"><span id="edTitle">宿</span><button onclick="closeOv('ovEdit')">閉じる</button></div>
+    <div class="sh-body frm">
+      <label>宿の名前</label>
+      <input id="e_name" placeholder="〇〇ホテル">
+      <div class="row2">
+        <div><label>種類</label><select id="e_type"><option>ホテル</option><option>旅館</option><option>その他</option></select></div>
+        <div><label>場所</label><input id="e_area" list="areaList" placeholder="箱根"></div>
+      </div>
+      <div class="row2">
+        <div><label>宿泊日</label><input type="date" id="e_date"></div>
+        <div><label>1泊の料金（円・任意）</label><input type="number" id="e_price" inputmode="numeric"></div>
+      </div>
+      <label>部屋・プラン（任意）</label>
+      <input id="e_plan" placeholder="露天風呂付き客室／夕朝食付き">
+      <h3 style="margin-top:18px" id="e_scHead">評価（0.0〜5.0）</h3>
+      <div id="e_scores"></div>
+      <div class="sc-total"><span>総合（6項目の平均）</span><b class="num" id="e_total"></b></div>
+      <div class="other hidden" id="e_other"></div>
+      <label>メモ</label>
+      <textarea id="e_memo"></textarea>
+      <datalist id="areaList"></datalist>
+      <div class="sh-btns">
+        <button class="del" id="e_del" onclick="delHotel()">削除</button>
+        <button class="pri" onclick="saveHotel()">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 共有 -->
+<div class="overlay" id="ovShare">
+  <div class="sheet">
+    <div class="sh-head"><span>2人で共有</span><button onclick="closeOv('ovShare')">閉じる</button></div>
+    <div class="sh-body frm">
+      <p class="note">相手と同じ「共有あいことば」を決めておきます（会って口頭で伝えてください）。共有コードはあいことばで暗号化されるので、LINEなどで送っても中身は読めません。</p>
+      <label>共有あいことば（4文字以上）</label>
+      <input type="password" id="sh_word" autocomplete="off">
+      <h3>① 自分の記録を相手に送る</h3>
+      <div class="sh-btns"><button class="pri" onclick="makeShare()">共有コードを作る</button></div>
+      <textarea id="sh_out" class="hidden" style="min-height:90px;font-size:11px;margin-top:10px" readonly></textarea>
+      <div class="sh-btns hidden" id="sh_outBtns">
+        <button onclick="copyText('sh_out')">コピー</button>
+        <button onclick="sendShare()">送る（共有メニュー）</button>
+      </div>
+      <h3>② 相手から届いたコードを取り込む</h3>
+      <textarea id="sh_in" style="min-height:90px;font-size:11px" placeholder="ここに貼り付け"></textarea>
+      <div class="sh-btns"><button class="pri" onclick="takeShare()">取り込んで合わせる</button></div>
+      <p class="note">取り込むと、2人の記録が1つにまとまります。同じ宿は新しく直した方を残し、評価はそれぞれの分を残します。相手が削除した宿はこちらでも消えます。</p>
+    </div>
+  </div>
+</div>
+
+<!-- 設定 -->
+<div class="overlay" id="ovSet">
+  <div class="sheet">
+    <div class="sh-head"><span>設定</span><button onclick="closeSet()">完了</button></div>
+    <div class="sh-body frm">
+      <label>あなたの呼び名（評価者として表示）</label>
+      <input id="s_me" maxlength="10">
+      <label>評価の6項目（名前を変えられます。変えると相手にも共有されます）</label>
+      <div id="s_labels"></div>
+      <label>自動ロック（アプリを離れてから）</label>
+      <select id="s_lock"><option value="0">すぐ</option><option value="60">1分後</option><option value="300">5分後</option></select>
+      <div class="sh-btns"><button id="s_fid" onclick="toggleFid()">Face IDで開けるようにする</button></div>
+      <p class="note" id="s_fidNote"></p>
+      <div class="sh-btns"><button onclick="changePass()">パスコードを変更</button></div>
+      <div class="sh-btns"><button onclick="openBackup()">控え（暗号化テキスト）</button></div>
+      <p class="note">データはこのiPhoneの中だけに、パスコードで暗号化して保存しています。インターネットには送信しません。</p>
+    </div>
+  </div>
+</div>
+
+<!-- 控え -->
+<div class="overlay" id="ovBak">
+  <div class="sheet">
+    <div class="sh-head"><span>控え（暗号化テキスト）</span><button onclick="closeOv('ovBak')">閉じる</button></div>
+    <div class="sh-body frm">
+      <p class="note">機種変更のときだけ使います。中身はパスコードで暗号化されているので、パスコードを知らない人には読めません。</p>
+      <textarea id="bakText" style="min-height:140px;font-size:11px"></textarea>
+      <div class="sh-btns">
+        <button onclick="copyText('bakText')">コピー</button>
+        <button class="pri" onclick="restoreBak()">貼り付けた控えで復元</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastBtn">元に戻す</button></div>
+
+<script>
+"use strict";
+/* ================= 暗号化ストレージ ================= */
+const SKEY = "yado_note_v1";          // 端末内の保存先（中身は暗号文のみ）
+const FKEY = "yado_note_fid_v1";
+const enc = new TextEncoder(), dec = new TextDecoder();
+const DEF_LABELS = ["立地・アクセス","部屋","風呂","食事","接客・サービス","コスパ"];
+let KEY = null, SALT = null, PASS = null;
+function freshDB(){ return {hotels:[], dels:{}, labels:DEF_LABELS.slice(), labelsAt:0, cfg:{lock:0, me:"", word:""}}; }
+let db = freshDB();
+function normDB(d){
+  const f = freshDB();
+  d = Object.assign(f, d || {});
+  d.cfg = Object.assign(freshDB().cfg, d.cfg || {});
+  if(!Array.isArray(d.labels) || d.labels.length !== 6) d.labels = DEF_LABELS.slice();
+  d.dels = d.dels || {};
+  return d;
+}
+
+const b64 = u => { const a = new Uint8Array(u); let s = ""; for(let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(s); };
+const ub64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+async function deriveKey(pass, salt){
+  const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2", salt, iterations:250000, hash:"SHA-256"},
+    base, {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+}
+async function sealWith(key, salt, obj, tag){
+  const iv = rnd(12);
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, enc.encode(JSON.stringify(obj)));
+  return JSON.stringify({v:1, t:tag, salt:b64(salt), iv:b64(iv), ct:b64(ct)});
+}
+async function openSealed(text, pass){
+  const o = JSON.parse(text);
+  const salt = ub64(o.salt);
+  const key = await deriveKey(pass, salt);
+  const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:ub64(o.iv)}, key, ub64(o.ct));
+  return {key, salt, tag:o.t, data: JSON.parse(dec.decode(pt))};
+}
+let saving = Promise.resolve();
+function persist(){
+  if(!KEY) return;
+  saving = saving.then(async () => {
+    try{
+      const s = await sealWith(KEY, SALT, db, "db");
+      localStorage.setItem(SKEY, s);
+      if(localStorage.getItem(SKEY) !== s) throw 0;
+    }catch(e){ toast("⚠ 保存できませんでした"); }
+  });
+}
+
+/* ================= ロック ================= */
+let lockMode = "open";   // open | new | change
+const $ = id => document.getElementById(id);
+function showLock(mode){
+  lockMode = mode;
+  $("lock").classList.remove("hidden");
+  $("lkPass").value = ""; $("lkPass2").value = ""; $("lkErr").textContent = "";
+  const isNew = mode !== "open";
+  $("lkPass2").classList.toggle("hidden", !isNew);
+  $("lkName").classList.toggle("hidden", mode !== "new");
+  $("lkReset").classList.toggle("hidden", mode !== "open");
+  $("lkMsg").textContent = mode === "new" ? "呼び名とパスコード（6桁以上の数字）を決めてください。パスコードを忘れるとデータは戻せません。"
+                         : mode === "change" ? "新しいパスコードを入力してください"
+                         : "パスコードを入力してください";
+  $("lkBtn").textContent = isNew ? "決定" : "開く";
+  const fid = mode === "open" && !!localStorage.getItem(FKEY);
+  $("lkFid").classList.toggle("hidden", !fid); $("lkOr").classList.toggle("hidden", !fid);
+  if(fid) $("lkMsg").textContent = "Face IDで開けます";
+  if(!fid) setTimeout(() => $(mode === "new" ? "lkName" : "lkPass").focus(), 50);
+}
+$("lkBtn").onclick = async () => {
+  const p = $("lkPass").value.trim();
+  if(lockMode === "open"){
+    if(!(await unlockWith(p))){ $("lkErr").textContent = "パスコードが違います"; $("lkPass").value = ""; }
+    return;
+  }
+  if(lockMode === "new" && !$("lkName").value.trim()){ $("lkErr").textContent = "呼び名を入れてください（例：やすまさ）"; return; }
+  if(!/^\d{6,12}$/.test(p)){ $("lkErr").textContent = "6〜12桁の数字にしてください"; return; }
+  if(p !== $("lkPass2").value.trim()){ $("lkErr").textContent = "2回の入力が一致しません"; return; }
+  if(lockMode === "new"){ db = freshDB(); db.cfg.me = $("lkName").value.trim(); }
+  SALT = rnd(16);
+  KEY = await deriveKey(p, SALT); PASS = p;
+  persist(); await saving;
+  $("lock").classList.add("hidden");
+  if(lockMode === "change"){
+    const had = !!localStorage.getItem(FKEY);
+    localStorage.removeItem(FKEY);
+    toast(had ? "パスコードを変更しました。Face IDは設定し直してください" : "パスコードを変更しました");
+  }
+  render();
+};
+["lkName","lkPass","lkPass2"].forEach(id => $(id).addEventListener("keydown", e => { if(e.key === "Enter") $("lkBtn").click(); }));
+$("lkReset").onclick = () => {
+  if(!confirm("保存されている宿の記録をすべて消して、最初からやり直します。よろしいですか？")) return;
+  if(!confirm("本当に消去しますか？元には戻せません。")) return;
+  localStorage.removeItem(SKEY); localStorage.removeItem(FKEY); location.reload();
+};
+function lockNow(){
+  KEY = null; PASS = null; db = freshDB();
+  ["ovDt","ovEdit","ovShare","ovSet","ovBak"].forEach(closeOv);
+  $("list").innerHTML = ""; $("q").value = ""; $("sh_word").value = ""; $("sh_in").value = ""; $("sh_out").value = "";
+  showLock("open");
+}
+async function unlockWith(p){
+  try{
+    const r = await openSealed(localStorage.getItem(SKEY), p);
+    KEY = r.key; SALT = r.salt; PASS = p; db = normDB(r.data);
+    $("lock").classList.add("hidden"); render();
+    return true;
+  }catch(e){ return false; }
+}
+
+/* ================= Face ID（パスキー＋PRF） ================= */
+let fidPending = null;
+async function prfGet(credId, prfSalt){
+  const a = await navigator.credentials.get({publicKey:{
+    challenge: rnd(32), allowCredentials:[{type:"public-key", id:credId}],
+    userVerification:"required", timeout:60000,
+    extensions:{prf:{eval:{first:prfSalt}}}}});
+  const r = a.getClientExtensionResults();
+  if(!r.prf || !r.prf.results || !r.prf.results.first) throw new Error("noprf");
+  return r.prf.results.first;
+}
+async function prfKey(out){ return crypto.subtle.importKey("raw", new Uint8Array(out).slice(0,32), {name:"AES-GCM"}, false, ["encrypt","decrypt"]); }
+async function saveFid(credId, prfSalt, out){
+  const k = await prfKey(out), iv = rnd(12);
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM", iv}, k, enc.encode(PASS));
+  localStorage.setItem(FKEY, JSON.stringify({v:1, cred:b64(credId), salt:b64(prfSalt), iv:b64(iv), ct:b64(ct)}));
+}
+function fidUI(){
+  const on = !!localStorage.getItem(FKEY);
+  $("s_fid").textContent = fidPending ? "もう一度Face IDで確認して完了" : on ? "Face IDを解除" : "Face IDで開けるようにする";
+  $("s_fidNote").textContent = fidPending ? "登録の仕上げです。ボタンを押してFace IDで確認してください。"
+    : on ? "Face IDで開けます。使えないときはパスコードで開けます。" : "";
+}
+async function toggleFid(){
+  if(!KEY || !PASS){ toast("一度パスコードで開き直してから設定してください"); return; }
+  if(fidPending){
+    try{ const out = await prfGet(fidPending.id, fidPending.salt); await saveFid(fidPending.id, fidPending.salt, out);
+         fidPending = null; fidUI(); toast("Face IDで開けるようになりました"); }
+    catch(e){ toast("Face IDの確認ができませんでした"); }
+    return;
+  }
+  if(localStorage.getItem(FKEY)){
+    if(!confirm("Face IDでの解除をやめて、パスコードだけにしますか？")) return;
+    localStorage.removeItem(FKEY); fidUI(); toast("Face IDを解除しました"); return;
+  }
+  if(!window.PublicKeyCredential){ alert("この画面ではFace IDを使えません。iPhoneのホーム画面のアイコンから開いて設定してください。"); return; }
+  const prfSalt = rnd(32);
+  try{
+    const c = await navigator.credentials.create({publicKey:{
+      rp:{name:"宿ノート"},
+      user:{id: rnd(16), name:"宿ノート", displayName:"宿ノート"},
+      challenge: rnd(32),
+      pubKeyCredParams:[{type:"public-key", alg:-7},{type:"public-key", alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:"platform", residentKey:"preferred", userVerification:"required"},
+      timeout:60000, extensions:{prf:{eval:{first:prfSalt}}}}});
+    const ext = c.getClientExtensionResults();
+    if(ext.prf && ext.prf.results && ext.prf.results.first){
+      await saveFid(c.rawId, prfSalt, ext.prf.results.first); fidUI(); toast("Face IDで開けるようになりました"); return;
+    }
+    if(ext.prf && ext.prf.enabled === false){ alert("このiPhoneではFace IDでの暗号化に対応していないため、設定できませんでした。"); return; }
+    try{ const out = await prfGet(c.rawId, prfSalt); await saveFid(c.rawId, prfSalt, out); fidUI(); toast("Face IDで開けるようになりました"); }
+    catch(e){ fidPending = {id:c.rawId, salt:prfSalt}; fidUI(); }
+  }catch(e){
+    alert(e && e.name === "NotAllowedError" ? "Face IDの登録がキャンセルされました。" : "Face IDを設定できませんでした（" + (e && e.name || "エラー") + "）");
+  }
+}
+$("lkFid").onclick = async () => {
+  $("lkErr").textContent = "";
+  try{
+    const f = JSON.parse(localStorage.getItem(FKEY));
+    const out = await prfGet(ub64(f.cred), ub64(f.salt));
+    const pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:ub64(f.iv)}, await prfKey(out), ub64(f.ct));
+    if(!(await unlockWith(dec.decode(pt)))) throw new Error("bad");
+  }catch(e){
+    $("lkErr").textContent = (e && e.name === "NotAllowedError") ? "Face IDがキャンセルされました。パスコードでも開けます" : "Face IDで開けませんでした。パスコードで開いてください";
+  }
+};
+function changePass(){ closeOv("ovSet"); showLock("change"); }
+let hiddenAt = 0;
+window.addEventListener("pagehide", () => document.body.classList.add("shield"));
+window.addEventListener("pageshow", () => { if(document.visibilityState === "visible" && KEY) document.body.classList.remove("shield"); });
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState === "hidden"){ hiddenAt = Date.now(); document.body.classList.add("shield"); }
+  else{
+    document.body.classList.remove("shield");
+    if(KEY && hiddenAt && Date.now() - hiddenAt >= (Number(db.cfg.lock) || 0) * 1000) lockNow();
+  }
+});
+
+/* ================= 計算 ================= */
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r1 = v => (Math.round(v * 10) / 10).toFixed(1);
+const r2 = v => (Math.round(v * 100) / 100).toFixed(2);
+const avg = a => a.length ? a.reduce((x,y) => x + y, 0) / a.length : null;
+function raters(h){ return Object.keys(h.rt || {}); }
+/* who="" なら評価者の平均、名前ならその人の評価 */
+function itemScore(h, i, who){
+  const names = who ? (h.rt[who] ? [who] : []) : raters(h);
+  return avg(names.map(n => Number(h.rt[n].s[i])));
+}
+function totalScore(h, who){
+  const names = who ? (h.rt[who] ? [who] : []) : raters(h);
+  return avg(names.map(n => avg(h.rt[n].s.map(Number))));
+}
+function fmtDate(s){ if(!s) return ""; const [y,m,d] = s.split("-"); return y + "/" + Number(m) + "/" + Number(d); }
+function uid(){ return "h" + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function allRaters(){ const s = new Set(); db.hotels.forEach(h => raters(h).forEach(n => s.add(n))); if(db.cfg.me) s.add(db.cfg.me); return [...s]; }
+
+/* ================= 一覧 ================= */
+let sortKey = "total", sortDesc = true;   // total | 0..5 | date | name
+function sortOptions(){ return [["total","総合"], ...db.labels.map((l,i) => [String(i), l]), ["date","宿泊日"], ["name","名前"]]; }
+function setSort(k){
+  if(sortKey === k) sortDesc = !sortDesc;
+  else{ sortKey = k; sortDesc = k !== "name"; }
+  render();
+}
+function flipDir(){ sortDesc = !sortDesc; render(); }
+function render(){
+  if(!KEY) return;
+  $("sortPills").innerHTML = sortOptions().map(([k,l]) =>
+    '<button class="pill' + (sortKey === k ? ' on' : '') + '" onclick="setSort(\'' + k + '\')">' + esc(l) + '</button>').join("");
+  const isText = sortKey === "name" || sortKey === "date";
+  $("dirBtn").textContent = sortKey === "name" ? (sortDesc ? "ん→あ ↑" : "あ→ん ↓") : sortKey === "date" ? (sortDesc ? "新しい順 ↓" : "古い順 ↑") : (sortDesc ? "高い順 ↓" : "低い順 ↑");
+
+  const rs = allRaters(), whoSel = $("fWho").value;
+  $("fWho").innerHTML = '<option value="">' + (rs.length > 1 ? '2人の平均' : 'みんなの評価') + '</option>' +
+    rs.map(n => '<option value="' + esc(n) + '">' + esc(n) + 'の評価</option>').join("");
+  $("fWho").value = rs.includes(whoSel) ? whoSel : "";
+  const who = $("fWho").value, type = $("fType").value, q = $("q").value.trim().toLowerCase();
+
+  let list = db.hotels.filter(h => (!type || h.type === type) &&
+    (!q || (h.name + " " + (h.area || "") + " " + (h.plan || "")).toLowerCase().includes(q)));
+  const val = h => sortKey === "total" ? totalScore(h, who) : sortKey === "date" ? (h.date || "") : sortKey === "name" ? (h.name || "") : itemScore(h, Number(sortKey), who);
+  list.sort((a,b) => {
+    const va = val(a), vb = val(b);
+    if(va === null && vb !== null) return 1; if(vb === null && va !== null) return -1;   // 未評価は最後
+    let c = sortKey === "name" ? String(va).localeCompare(String(vb), "ja") : (va < vb ? -1 : va > vb ? 1 : 0);
+    if(sortDesc) c = -c;
+    return c || ((totalScore(b, who) ?? -1) - (totalScore(a, who) ?? -1));
+  });
+
+  const label = sortKey === "total" ? "総合" : isText ? "総合" : db.labels[Number(sortKey)];
+  $("hList").textContent = db.hotels.length ? list.length + "軒（" + (sortOptions().find(o => o[0] === sortKey)[1]) + "で並び替え）" : "";
+  $("list").innerHTML = list.length ? list.map((h, idx) => {
+    const sc = isText ? totalScore(h, who) : sortKey === "total" ? totalScore(h, who) : itemScore(h, Number(sortKey), who);
+    const rk = isText ? "" : String(idx + 1);
+    const tcls = h.type === "旅館" ? " ryokan" : h.type === "その他" ? " other" : "";
+    return '<button class="hcard" onclick="openDt(\'' + h.id + '\')">' +
+      (rk ? '<span class="rank num' + (idx < 3 && sc !== null ? ' r' + (idx+1) : '') + '">' + rk + '</span>' : '') +
+      '<span class="hmain"><div class="hname">' + esc(h.name) + '</div>' +
+        '<div class="hsub"><span class="tag' + tcls + '">' + esc(h.type || "ホテル") + '</span>' + esc(h.area || "") + (h.date ? '　' + fmtDate(h.date) : '') + '</div>' +
+        '<div class="bars">' + db.labels.map((l,i) => { const v = itemScore(h, i, who);
+          return '<div class="bar' + (String(i) === sortKey ? ' hl' : '') + '"><i style="width:' + (v === null ? 0 : v / 5 * 100) + '%"></i></div>'; }).join("") + '</div>' +
+      '</span>' +
+      '<span class="hscore"><b class="num">' + (sc === null ? '－' : sortKey === "total" || isText ? r2(sc) : r1(sc)) + '</b><small>' + esc(label) + '</small></span>' +
+    '</button>';
+  }).join("") : '<div class="empty">' + (db.hotels.length ? '条件に合う宿はありません' : 'まだ宿がありません。「＋ 宿を追加」から登録してください') + '</div>';
+
+  $("areaList").innerHTML = [...new Set(db.hotels.map(h => h.area).filter(Boolean))].map(a => '<option>' + esc(a) + '</option>').join("");
+}
+
+/* ================= レーダーチャート ================= */
+function radarSVG(h){
+  const W = 390, H = 320, cx = W/2, cy = H/2 + 4, R = 92, n = 6;
+  const pt = (i, v) => { const a = -Math.PI/2 + i * 2*Math.PI/n; return [cx + Math.cos(a) * R * v / 5, cy + Math.sin(a) * R * v / 5]; };
+  let s = '<svg class="radar" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">';
+  s += '<rect x="' + (cx - R - 26) + '" y="' + (cy - R - 22) + '" width="' + (2*R + 52) + '" height="' + (2*R + 44) + '" rx="22" fill="#f4f4f5"/>';
+  for(let k = 1; k <= 5; k++){
+    s += '<polygon points="' + [...Array(n).keys()].map(i => pt(i, k).join(",")).join(" ") + '" fill="none" stroke="#c4c4c8" stroke-width="' + (k === 5 ? 4 : 2.2) + '" stroke-linejoin="round"/>';
+  }
+  for(let i = 0; i < n; i++){ const [x,y] = pt(i, 5); s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + x + '" y2="' + y + '" stroke="#c4c4c8" stroke-width="2.2"/>'; }
+  const names = raters(h), cols = ["#d93a63", "#2b6cb0", "#2e8b57", "#8e44ad"];
+  const ordered = names.includes(db.cfg.me) ? [db.cfg.me, ...names.filter(x => x !== db.cfg.me)] : names;
+  ordered.forEach((nm, j) => {
+    const sc = h.rt[nm].s.map(Number), c = cols[j % cols.length];
+    s += '<polygon points="' + sc.map((v,i) => pt(i, v).join(",")).join(" ") + '" fill="' + c + '" fill-opacity="' + (ordered.length > 1 ? .22 : .3) + '" stroke="' + c + '" stroke-width="5" stroke-linejoin="round"/>';
+  });
+  ordered.forEach((nm, j) => {
+    const c = cols[j % cols.length];
+    h.rt[nm].s.map(Number).forEach((v,i) => { const [x,y] = pt(i, v); s += '<circle cx="' + x + '" cy="' + y + '" r="6.5" fill="' + c + '" stroke="#fff" stroke-width="2.5"/>'; });
+  });
+  db.labels.forEach((l, i) => {
+    const [x,y] = pt(i, 6.6), v = itemScore(h, i, "");
+    const anchor = Math.abs(x - cx) < 5 ? "middle" : x > cx ? "start" : "end";
+    const dy = i === 0 ? -4 : i === 3 ? 10 : 2;
+    const xx = anchor === "start" ? x - 8 : anchor === "end" ? x + 8 : x;
+    s += '<text x="' + xx + '" y="' + (y + dy) + '" font-size="12" font-weight="700" text-anchor="' + anchor + '" fill="#1b2530">' + esc(l) + '</text>';
+    if(v !== null) s += '<text x="' + xx + '" y="' + (y + dy + 14) + '" font-size="11" text-anchor="' + anchor + '" fill="#d93a63">' + r1(v) + '</text>';
+  });
+  s += '</svg>';
+  const leg = ordered.length > 1 ? '<div class="legend">' + ordered.map((nm,j) => '<span><i style="background:' + cols[j % cols.length] + '"></i>' + esc(nm) + '</span>').join("") + '</div>' : '';
+  return s + leg;
+}
+
+/* ================= 詳細 ================= */
+let dtId = null;
+function openDt(id){
+  const h = db.hotels.find(x => x.id === id); if(!h) return;
+  dtId = id;
+  const names = raters(h), tot = totalScore(h, "");
+  $("dtTitle").textContent = h.name;
+  $("dtBody").innerHTML =
+    '<div class="dt-total"><b class="num">' + (tot === null ? '－' : r2(tot)) + '</b><small>総合' + (names.length > 1 ? '（' + names.length + '人の平均）' : '') + '</small></div>' +
+    (names.length ? radarSVG(h) : '<div class="empty">まだ評価がありません</div>') +
+    db.labels.map((l,i) => { const v = itemScore(h, i, "");
+      return '<div class="dt-row"><span>' + esc(l) + '</span><span class="v num">' + (v === null ? '－' : r1(v)) +
+        (names.length > 1 ? '<small>' + names.map(n => esc(n) + ' ' + r1(Number(h.rt[n].s[i]))).join("・") + '</small>' : '') + '</span></div>'; }).join("") +
+    (names.length > 1 ? '<div class="dt-row"><span>総合</span><span class="v num">' + r2(tot) + '<small>' + names.map(n => esc(n) + ' ' + r2(totalScore(h, n))).join("・") + '</small></span></div>' : '') +
+    '<div class="dt-info">' + esc([h.type, h.area, h.date ? "宿泊 " + fmtDate(h.date) : "", h.price ? "1泊 " + Number(h.price).toLocaleString("ja-JP") + "円" : ""].filter(Boolean).join("　")) +
+      (h.plan ? "\n" + esc(h.plan) : "") + (h.memo ? "\n\n" + esc(h.memo) : "") + '</div>' +
+    '<div class="sh-btns"><button class="pri" onclick="openEdit(\'' + h.id + '\')">編集・自分の評価</button></div>';
+  $("ovDt").classList.add("show");
+}
+
+/* ================= 追加・編集 ================= */
+let editId = null, edScores = [];
+function openEdit(id){
+  editId = id || null;
+  const h = id ? db.hotels.find(x => x.id === id) : {name:"", type:"ホテル", area:"", date:"", price:"", plan:"", memo:"", rt:{}};
+  const me = db.cfg.me;
+  edScores = h.rt && h.rt[me] ? h.rt[me].s.map(Number) : [3,3,3,3,3,3];
+  $("edTitle").textContent = id ? "宿を編集" : "宿を追加";
+  $("e_name").value = h.name; $("e_type").value = h.type || "ホテル"; $("e_area").value = h.area || "";
+  $("e_date").value = h.date || ""; $("e_price").value = h.price || ""; $("e_plan").value = h.plan || ""; $("e_memo").value = h.memo || "";
+  $("e_scHead").textContent = me + "の評価（0.0〜5.0）";
+  $("e_scores").innerHTML = db.labels.map((l,i) =>
+    '<div class="sc"><div class="sc-top"><span>' + esc(l) + '</span><b class="num" id="e_v' + i + '"></b></div>' +
+    '<div class="sc-row"><button onclick="stepSc(' + i + ',-0.1)">−</button>' +
+    '<input type="range" min="0" max="5" step="0.1" id="e_r' + i + '" oninput="setSc(' + i + ',this.value)">' +
+    '<button onclick="stepSc(' + i + ',0.1)">＋</button></div></div>').join("");
+  edScores.forEach((v,i) => setSc(i, v));
+  const others = raters(h).filter(n => n !== me);
+  $("e_other").classList.toggle("hidden", !others.length);
+  $("e_other").innerHTML = others.map(n => esc(n) + "の評価：" + h.rt[n].s.map((v,i) => esc(db.labels[i]) + " " + r1(Number(v))).join("／") + "（総合 " + r2(totalScore(h, n)) + "）").join("<br>");
+  $("e_del").classList.toggle("hidden", !id);
+  closeOv("ovDt");
+  $("ovEdit").classList.add("show");
+}
+function setSc(i, v){
+  v = Math.max(0, Math.min(5, Math.round(Number(v) * 10) / 10));
+  edScores[i] = v; $("e_r" + i).value = v; $("e_v" + i).textContent = v.toFixed(1);
+  $("e_total").textContent = r2(avg(edScores));
+}
+function stepSc(i, d){ setSc(i, edScores[i] + d); }
+function saveHotel(){
+  const name = $("e_name").value.trim();
+  if(!name){ alert("宿の名前を入れてください"); return; }
+  const now = Date.now();
+  const v = {name, type:$("e_type").value, area:$("e_area").value.trim(), date:$("e_date").value,
+             price:$("e_price").value ? Number($("e_price").value) : "", plan:$("e_plan").value.trim(), memo:$("e_memo").value.trim(), at:now};
+  let h;
+  if(editId){ h = db.hotels.find(x => x.id === editId); Object.assign(h, v); }
+  else{ h = Object.assign({id:uid(), rt:{}}, v); db.hotels.push(h); }
+  h.rt[db.cfg.me] = {s: edScores.slice(), at:now};
+  persist(); closeOv("ovEdit"); render(); toast("保存しました");
+}
+function delHotel(){
+  if(!confirm("この宿を削除しますか？（共有すると相手からも消えます）")) return;
+  const idx = db.hotels.findIndex(x => x.id === editId); if(idx < 0) return;
+  const [gone] = db.hotels.splice(idx, 1);
+  db.dels[gone.id] = Date.now();
+  persist(); closeOv("ovEdit"); render();
+  toast("削除しました", () => { db.hotels.splice(idx, 0, gone); delete db.dels[gone.id]; gone.at = Date.now(); persist(); render(); });
+}
+
+/* ================= 2人で共有（暗号化コードの受け渡し） ================= */
+function openShare(){
+  $("sh_word").value = db.cfg.word || ""; $("sh_out").value = ""; $("sh_in").value = "";
+  $("sh_out").classList.add("hidden"); $("sh_outBtns").classList.add("hidden");
+  $("ovShare").classList.add("show");
+}
+function getWord(){
+  const w = $("sh_word").value;
+  if(w.length < 4){ alert("共有あいことば（4文字以上）を入れてください"); return null; }
+  if(w !== db.cfg.word){ db.cfg.word = w; persist(); }
+  return w;
+}
+async function makeShare(){
+  const w = getWord(); if(!w) return;
+  const salt = rnd(16), key = await deriveKey(w, salt);
+  const payload = {hotels:db.hotels, dels:db.dels, labels:db.labels, labelsAt:db.labelsAt, from:db.cfg.me};
+  $("sh_out").value = "YADO:" + btoa(await sealWith(key, salt, payload, "share"));
+  $("sh_out").classList.remove("hidden"); $("sh_outBtns").classList.remove("hidden");
+  toast("共有コードを作りました（" + db.hotels.length + "軒）");
+}
+function sendShare(){
+  const t = $("sh_out").value;
+  if(navigator.share) navigator.share({text:t}).catch(() => {});
+  else copyText("sh_out");
+}
+function mergeIn(p){
+  let add = 0, upd = 0, del = 0;
+  Object.entries(p.dels || {}).forEach(([id, t]) => { db.dels[id] = Math.max(db.dels[id] || 0, t); });
+  (p.hotels || []).forEach(o => {
+    if(db.dels[o.id] && db.dels[o.id] >= (o.at || 0)) return;
+    const h = db.hotels.find(x => x.id === o.id);
+    if(!h){ db.hotels.push(JSON.parse(JSON.stringify(o))); add++; return; }
+    let ch = false;
+    if((o.at || 0) > (h.at || 0)){ ["name","type","area","date","price","plan","memo","at"].forEach(k => h[k] = o[k]); ch = true; }
+    Object.entries(o.rt || {}).forEach(([n, r]) => { if(!h.rt[n] || (r.at || 0) > (h.rt[n].at || 0)){ h.rt[n] = r; ch = true; } });
+    if(ch) upd++;
+  });
+  const before = db.hotels.length;
+  db.hotels = db.hotels.filter(h => !(db.dels[h.id] && db.dels[h.id] >= (h.at || 0)));
+  del = before - db.hotels.length;
+  if((p.labelsAt || 0) > (db.labelsAt || 0) && Array.isArray(p.labels) && p.labels.length === 6){ db.labels = p.labels.slice(); db.labelsAt = p.labelsAt; }
+  return {add, upd, del};
+}
+async function takeShare(){
+  const w = getWord(); if(!w) return;
+  let t = $("sh_in").value.trim().replace(/\s+/g, "");
+  if(!t){ alert("相手から届いた共有コードを貼り付けてください"); return; }
+  try{
+    if(t.startsWith("YADO:")) t = t.slice(5);
+    const r = await openSealed(atob(t), w);
+    if(r.tag !== "share") throw 0;
+    if(r.data.from && r.data.from === db.cfg.me && !confirm("このコードは「" + r.data.from + "」（あなたと同じ呼び名）が作ったものです。取り込みますか？\n※相手と呼び名が同じだと評価が上書きされます。設定で呼び名を変えてください。")) return;
+    const s = mergeIn(r.data);
+    persist(); closeOv("ovShare"); render();
+    alert((r.data.from ? r.data.from + "さんの記録を取り込みました\n" : "") + "追加 " + s.add + "軒／更新 " + s.upd + "軒" + (s.del ? "／削除 " + s.del + "軒" : ""));
+  }catch(e){ alert("取り込めませんでした（共有コードか、あいことばが違います）"); }
+}
+
+/* ================= 設定・控え ================= */
+function openSet(){
+  fidPending = null; fidUI();
+  $("s_me").value = db.cfg.me; $("s_lock").value = String(db.cfg.lock);
+  $("s_labels").innerHTML = db.labels.map((l,i) => '<input id="s_l' + i + '" value="' + esc(l) + '" maxlength="10" style="margin-bottom:6px">').join("");
+  $("ovSet").classList.add("show");
+}
+function closeSet(){
+  const me = $("s_me").value.trim();
+  if(me && me !== db.cfg.me){
+    if(confirm("呼び名を「" + db.cfg.me + "」から「" + me + "」に変えます。これまでの自分の評価も新しい呼び名に付け替えますか？")){
+      db.hotels.forEach(h => { if(h.rt[db.cfg.me] && !h.rt[me]){ h.rt[me] = h.rt[db.cfg.me]; h.rt[me].at = Date.now(); delete h.rt[db.cfg.me]; h.at = Date.now(); } });
+    }
+    db.cfg.me = me;
+  }
+  const labs = db.labels.map((l,i) => $("s_l" + i).value.trim() || l);
+  if(labs.join("|") !== db.labels.join("|")){ db.labels = labs; db.labelsAt = Date.now(); }
+  db.cfg.lock = Number($("s_lock").value);
+  persist(); closeOv("ovSet"); render();
+}
+async function openBackup(){ await saving; $("bakText").value = localStorage.getItem(SKEY) || ""; closeOv("ovSet"); $("ovBak").classList.add("show"); }
+function copyText(id){
+  const ta = $(id); ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length);
+  let ok = false; try{ ok = document.execCommand("copy"); }catch(e){}
+  if(!ok && navigator.clipboard) navigator.clipboard.writeText(ta.value).then(() => toast("コピーしました"));
+  else toast(ok ? "コピーしました" : "長押しで全選択→コピーしてください");
+}
+async function restoreBak(){
+  const t = $("bakText").value.trim();
+  const p = prompt("この控えを作ったときのパスコードを入力してください"); if(p === null) return;
+  try{
+    const r = await openSealed(t, p);
+    if(r.tag && r.tag !== "db") throw 0;
+    if(!confirm("現在のデータを、控えの " + (r.data.hotels || []).length + " 軒で置き換えます。よろしいですか？")) return;
+    KEY = r.key; SALT = r.salt; PASS = p; localStorage.removeItem(FKEY); db = normDB(r.data);
+    persist(); closeOv("ovBak"); render(); toast("復元しました");
+  }catch(e){ alert("復元できませんでした（控えかパスコードが違います）"); }
+}
+
+function closeOv(id){ $(id).classList.remove("show"); }
+["ovDt","ovEdit","ovShare","ovSet","ovBak"].forEach(id => $(id).addEventListener("click", e => {
+  if(e.target.id === id){ id === "ovSet" ? closeSet() : closeOv(id); }
+}));
+
+/* ================= トースト ================= */
+let tTimer = null, tUndo = null;
+function toast(msg, undo){
+  $("toastMsg").textContent = msg; tUndo = undo || null;
+  $("toastBtn").classList.toggle("hidden", !undo);
+  $("toast").classList.add("show");
+  clearTimeout(tTimer); tTimer = setTimeout(() => { $("toast").classList.remove("show"); tUndo = null; }, undo ? 6000 : 2200);
+}
+$("toastBtn").onclick = () => { if(tUndo){ tUndo(); tUndo = null; } $("toast").classList.remove("show"); toast("元に戻しました"); };
+
+/* ================= 起動 ================= */
+if(!window.crypto || !crypto.subtle){
+  document.body.innerHTML = '<p style="padding:30px">このブラウザでは暗号化が使えないため起動できません。SafariまたはEdgeで開いてください。</p>';
+}else{
+  showLock(localStorage.getItem(SKEY) ? "open" : "new");
+}
+</script>
+</body>
+</html>
